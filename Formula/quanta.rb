@@ -2,11 +2,11 @@ class Quanta < Formula
   desc "Develop and edit photographs through a CLI and an MCP server"
   homepage "https://github.com/cyruscook/quanta"
   if OS.mac?
-    url "https://github.com/cyruscook/quanta/releases/download/v3.0.0/quanta-3.0.0-macos-arm64.tar.gz"
-    sha256 "8da17443ac2a3e7d11a64eeae750a07961506cf75380b65998c91643b8082bcd"
+    url "https://github.com/cyruscook/quanta/releases/download/v3.1.0/quanta-3.1.0-macos-arm64.tar.gz"
+    sha256 "ead8a78bdaae95a1b7eb0e82ccfdcdca292191234b30c08f7880cab2c86ac588"
   else
-    url "https://github.com/cyruscook/quanta/releases/download/v3.0.0/quanta-3.0.0-linux-x86_64.tar.gz"
-    sha256 "c52c223241553ab13cc4fe259a1c81c074be9f6c6d859b58e650e074f13c9aed"
+    url "https://github.com/cyruscook/quanta/releases/download/v3.1.0/quanta-3.1.0-linux-x86_64.tar.gz"
+    sha256 "c43166f737a7087ae33e5769f8fe21d9577a635632ceb401af2ee0ebfac9385c"
   end
 
   on_macos do

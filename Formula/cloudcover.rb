@@ -12,25 +12,25 @@ class Cloudcover < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/cyruscook/cloudcover/releases/download/cloudcover-cli-v0.3.6/cloudcover-cli-aarch64-apple-darwin.tar.gz"
-      sha256 "003b9f1d9a307947c78ed2c37f9898c52c0679d4c719e7dd40fe9a4855317c37"
+      url "https://github.com/cyruscook/cloudcover/releases/download/cloudcover-cli-v0.4.1/cloudcover-cli-aarch64-apple-darwin.tar.gz"
+      sha256 "166edf085f7b8824570a8a6f1e9844dc209d63c04223a219eb461ebe28f221d4"
     end
     on_intel do
-      url "https://github.com/cyruscook/cloudcover/releases/download/cloudcover-cli-v0.3.6/cloudcover-cli-x86_64-apple-darwin.tar.gz"
-      version "0.3.6"
-      sha256 "fd37eb7a26419f05b6e5e56ae5ca7ec6d49928f3308cfd95a1ede407c92e8359"
+      url "https://github.com/cyruscook/cloudcover/releases/download/cloudcover-cli-v0.4.1/cloudcover-cli-x86_64-apple-darwin.tar.gz"
+      version "0.4.1"
+      sha256 "b1ba9ea2ec099a1f8c695b336e6407441f699952424453da1c9e1df822735ea5"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/cyruscook/cloudcover/releases/download/cloudcover-cli-v0.3.6/cloudcover-cli-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "38f7c80dda93f50c95ccc791a3833f44bd5d7adbc003f33bac13b1fe55679fd2"
+      url "https://github.com/cyruscook/cloudcover/releases/download/cloudcover-cli-v0.4.1/cloudcover-cli-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "4d7c161254866858092d56e680c6881f80ef5b37a264c63e387a4a229e5270dd"
     end
     on_intel do
-      url "https://github.com/cyruscook/cloudcover/releases/download/cloudcover-cli-v0.3.6/cloudcover-cli-x86_64-unknown-linux-gnu.tar.gz"
-      version "0.3.6"
-      sha256 "2111e5c86992d573fbcab22e802c2fe9d428409a26c10caf143d7b631690cdc6"
+      url "https://github.com/cyruscook/cloudcover/releases/download/cloudcover-cli-v0.4.1/cloudcover-cli-x86_64-unknown-linux-gnu.tar.gz"
+      version "0.4.1"
+      sha256 "92c2a4fe5e06dbd97c0b31c11e58c7c6742e34f6ec479f9b094e74928cfd69ea"
     end
   end
 

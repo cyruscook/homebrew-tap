@@ -2,11 +2,11 @@ class Quanta < Formula
   desc "Develop and edit photographs through a CLI and an MCP server"
   homepage "https://github.com/cyruscook/quanta"
   if OS.mac?
-    url "https://github.com/cyruscook/quanta/releases/download/v6.12.1/quanta-6.12.1-macos-arm64.tar.gz"
-    sha256 "a3114ac058dc085a3810f587b02ec297a58bee72de7557494a79c15ff834a7c0"
+    url "https://github.com/cyruscook/quanta/releases/download/v6.12.8/quanta-6.12.8-macos-arm64.tar.gz"
+    sha256 "ded937dabc5ca5f18c77bb07312cdf82ae32aefeb20245b3be23404cc9497eec"
   else
-    url "https://github.com/cyruscook/quanta/releases/download/v6.12.1/quanta-6.12.1-linux-x86_64.tar.gz"
-    sha256 "3922c96971d4b732eeacc18687b3c51fedf287efd2ce2681c12f564bff265093"
+    url "https://github.com/cyruscook/quanta/releases/download/v6.12.8/quanta-6.12.8-linux-x86_64.tar.gz"
+    sha256 "bf7b5b8c8ff71189b06af2cb14617db54e317dfa928f663036639facdf524805"
   end
 
   on_macos do
@@ -16,6 +16,8 @@ class Quanta < Formula
   on_linux do
     depends_on arch: :x86_64
   end
+
+  conflicts_with "quanta-cli", because: "both provide the quanta executable"
 
   def install
     bin.install "quanta", "quanta-mcp"

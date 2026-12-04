@@ -4,7 +4,6 @@ require "json"
 class QuantaCli < Formula
   desc "Develop and edit photographs offline"
   homepage "https://github.com/cyruscook/quanta"
-  version "6.12.8"
 
   if OS.mac?
     url "https://github.com/cyruscook/quanta/releases/download/v6.12.8/quanta-6.12.8-cli-macos-arm64.tar.gz"
@@ -38,7 +37,8 @@ class QuantaCli < Formula
     system "tar", "-xzf", pkgshare/"#{source}.tar.gz", fixture
     document = (testpath/"photo.quanta").to_s
     run = lambda do |command, **request|
-      JSON.parse(pipe_output("#{bin}/quanta #{command} --json -", JSON.generate({ document: document }.merge(request)), 0))
+      payload = JSON.generate({ document: document }.merge(request))
+      JSON.parse(pipe_output("#{bin}/quanta #{command} --json -", payload, 0))
     end
 
     base = run.call("open", source: (testpath/fixture).to_s).fetch("head")

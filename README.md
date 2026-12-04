@@ -13,6 +13,10 @@ tap "cyruscook/tap"
 brew "<formula>"
 ```
 
+## Quanta
+
+Install the free local CLI with `brew install cyruscook/tap/quanta-cli`. The existing `quanta` formula includes both the CLI and stdio MCP. Both formulae provide the `quanta` command, so choose one installation.
+
 ## CloudCover
 
 Install the CloudCover CLI with `brew install cyruscook/tap/cloudcover`.

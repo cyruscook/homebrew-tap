@@ -5,13 +5,21 @@ on:
   workflow_run:
     workflows: [brew test-bot]
     types: [completed]
+    branches: ['bump-cloudcover-*']
   schedule:
     - cron: '25 * * * *'
   workflow_dispatch:
+    inputs:
+      observe_only:
+        description: Validate without minting the App token, comments or PR mutations
+        type: boolean
+        required: true
+        default: true
 
 permissions: {}
 concurrency:
-  group: cloudcover-autobump
+  # A readiness callback must not replace a queued scheduled publisher.
+  group: cloudcover-readiness
   cancel-in-progress: false
 defaults:
   run:
@@ -21,6 +29,7 @@ jobs:
   inspect:
     if: github.repository == 'cyruscook/homebrew-tap' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
@@ -41,6 +50,12 @@ jobs:
           READ_TOKEN: ${{ github.token }}
           PYTHONDONTWRITEBYTECODE: '1'
         run: python3 .github/scripts/cloudcover-readiness/readiness.py plan --output "$RUNNER_TEMP/readiness.json"
+      - name: Save the read-only admission plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: readiness-plan
+          path: ${{ runner.temp }}/readiness.json
+          if-no-files-found: error
 
   native:
     name: trusted-native-${{ matrix.target }}
@@ -55,11 +70,8 @@ jobs:
             os: macos-26
           - target: x86_64-unknown-linux-gnu
             os: ubuntu-latest
-            container:
-              image: ghcr.io/homebrew/brew:main
-              options: --privileged
     runs-on: ${{ matrix.os }}
-    container: ${{ fromJSON(toJSON(matrix.container)) }} # Existing tap test-bot pattern.
+    # Fresh hosted VMs; no privileged job container or socket bind mount.
     permissions:
       contents: read
       actions: read
@@ -68,7 +80,7 @@ jobs:
     steps:
       - uses: Homebrew/actions/setup-homebrew@61b401267256bb9c047d6d1481b176d5772a0ba7
         id: setup
-      - name: Install the Linux test interpreter
+      - name: Set up the Linux test interpreter
         if: runner.os == 'Linux'
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
@@ -94,6 +106,7 @@ jobs:
     needs: [inspect, native]
     if: >-
       always() && github.repository == 'cyruscook/homebrew-tap' && github.ref == 'refs/heads/main' &&
+      !(github.event_name == 'workflow_dispatch' && inputs.observe_only) &&
       needs.inspect.result == 'success' &&
       (needs.inspect.outputs.native == 'true' || needs.inspect.outputs.alert == 'true')
     runs-on: ubuntu-latest

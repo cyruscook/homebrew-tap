@@ -194,7 +194,19 @@ def release_info(api, baseline):
             "published_at": release["published_at"], "formula": formula, "pending_assets": pending_assets}
 
 
-def decide(api, source, now=None):
+def validate_pr_state(detail, head, require_ready=False):
+    """Draft is an admission state, not evidence that protection rules passed."""
+    u.require(detail["head"]["sha"] == head and detail["mergeable"] is True,
+              "stale-or-conflicting-pr")
+    if require_ready:
+        u.require(detail["draft"] is False and detail["mergeable_state"] == "clean",
+                  "post-ready-protections-not-clean")
+    else:
+        allowed = {"clean", "blocked", "draft"} if detail["draft"] is True else {"clean"}
+        u.require(detail["mergeable_state"] in allowed, "unrecognized-pr-state")
+
+
+def decide(api, source, now=None, require_ready=False):
     """Pure reads, including exact current-main/PR/merge/formula/check bindings."""
     now = now or dt.datetime.now(dt.timezone.utc)
     u.require(re.fullmatch(r"[0-9a-f]{40}", source), "invalid-source")
@@ -242,8 +254,7 @@ def decide(api, source, now=None):
         plan.update(reason=state, alert=state == "failed-check" or age >= dt.timedelta(hours=2))
         return plan
     detail = api.get(f"pulls/{pr['number']}")
-    u.require(detail["head"]["sha"] == plan["head"] and detail["mergeable"] is True
-              and detail["mergeable_state"] in ("clean", "blocked"), "stale-or-conflicting-pr")
+    validate_pr_state(detail, plan["head"], require_ready)
     merge = detail["merge_commit_sha"]
     comparison = api.get(f"compare/{source}...{merge}")
     changed = comparison["files"]
@@ -379,6 +390,11 @@ def publish(read, write, plan, run_id):
         result = write.request("graphql", "POST", {"query": "mutation($id:ID!){markPullRequestReadyForReview(input:{pullRequestId:$id}){pullRequest{isDraft}}}",
                                                    "variables": {"id": pr["node_id"]}})
         u.require(not result.get("errors") and result["data"]["markPullRequestReadyForReview"]["pullRequest"]["isDraft"] is False, "ready-transition-rejected")
+    # Ready can change protection evaluation. Re-read rules, review threads,
+    # exact head checks, main and merge tree after that mutation, requiring a
+    # non-draft clean state. No merge on blocked/unknown/stale results.
+    u.require(decide(read, plan["source"], require_ready=True) == plan,
+              "changed-after-ready-transition")
     result = write.request(f"repos/{TAP}/pulls/{plan['pr']}/merge", "PUT", {"sha": plan["head"], "merge_method": "squash"})
     u.require(result.get("merged") is True, "protected-merge-rejected")
     # Preserve the actual response before any follow-up request can fail.
@@ -410,6 +426,7 @@ def main():
                     "pr": FALLBACK_PR, "head": None, "reason": code}
             print(type(error).__name__ + ": " + code, file=sys.stderr)
         args.output.write_text(json.dumps(plan))
+        print(json.dumps({k: plan.get(k) for k in ("phase", "reason", "source", "version", "pr")}))
         with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
             output.write("plan=" + base64.b64encode(json.dumps(plan).encode()).decode() + "\n")
             output.write("native=" + str(plan["phase"] == "native").lower() + "\n")

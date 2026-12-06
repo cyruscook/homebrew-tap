@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
@@ -83,18 +84,24 @@ class Evidence:
             "issues/99/comments": [],
         }
         self.threads = {"nodes": [], "pageInfo": {"hasNextPage": False}}
-        self.calls = []
+        self.calls, self.reads = [], []
+        self.ready_state, self.ready_edit = "clean", None
 
     def get(self, path):
+        self.reads.append((path, self.pr["draft"]))
         return copy.deepcopy(self.routes[path])
 
     def pages(self, path, field=None):
+        self.reads.append((path, self.pr["draft"]))
         return copy.deepcopy(self.rows[path])
 
     def request(self, path, method="GET", body=None):
         self.calls.append((path, method, body))
         if path == "graphql":
             if body["query"].startswith("mutation"):
+                self.pr.update(draft=False, mergeable_state=self.ready_state)
+                if self.ready_edit:
+                    self.ready_edit(self)
                 return {"data": {"markPullRequestReadyForReview": {"pullRequest": {"isDraft": False}}}}
             return {"data": {"repository": {"pullRequest": {"reviewThreads": copy.deepcopy(self.threads)}}}}
         if method == "PUT":
@@ -130,6 +137,44 @@ class ReadinessTests(unittest.TestCase):
         self.assertEqual(p["phase"], "native")
         self.assertEqual((p["source"], p["head"], p["merge"]), (SOURCE, HEAD, MERGE))
         self.assertFalse(any(method != "GET" and path != "graphql" for path, method, _ in self.api.calls))
+
+    def test_observed_public_drafts_checks_rules_and_artifact_digests(self):
+        evidence = json.loads(Path('.github/scripts/cloudcover-readiness/observed-github.json').read_text())
+        self.assertEqual(evidence['pr28']['head']['sha'], 'd0bc5a369703d394ac4f412d9fbbd446bdb89666')
+        self.assertEqual(evidence['pr28']['mergeable_state'], 'dirty')
+        state, bound = r.check_state(evidence['checks'], evidence['pr28']['head']['sha'])
+        self.assertEqual(state, 'ready')
+        self.assertEqual(len(bound), 3)
+        r.configured_checks(evidence['rules'])
+        # Real green head checks do not waive the real draft's current conflict.
+        with self.assertRaises(ValueError):
+            r.validate_pr_state(evidence['pr28'], evidence['pr28']['head']['sha'])
+        # Current #32's real draft=true / clean / mergeable=true is positive.
+        r.validate_pr_state(evidence['pr32'], evidence['pr32']['head']['sha'])
+        with self.assertRaises(ValueError):
+            r.validate_pr_state(evidence['pr32'], evidence['pr32']['head']['sha'], require_ready=True)
+        self.assertEqual(len(evidence['artifacts']), 2)
+        for row in evidence['artifacts']:
+            self.assertRegex(row['digest'], r'^sha256:[0-9a-f]{64}$')
+            self.assertFalse(row['expired'])
+            self.assertEqual(row['workflow_run']['head_sha'], 'c6cf289957fa2231ada71e0cdbcce908050b0cc0')
+
+    def test_draft_state_admission_is_separate_from_post_ready_protections(self):
+        # The literal "draft" state is controlled API coverage, not an observed
+        # claim about #28. Both fetched drafts are retained exactly in the fixture.
+        for state in ('clean', 'blocked', 'draft'):
+            with self.subTest(state=state):
+                self.api = Evidence()
+                self.api.pr['mergeable_state'] = state
+                self.assertEqual(self.plan()['phase'], 'native')
+                with self.assertRaises(ValueError):
+                    r.decide(self.api, SOURCE, NOW, require_ready=True)
+                self.api.pr.update(draft=False, mergeable_state='clean')
+                self.assertEqual(r.decide(self.api, SOURCE, NOW, require_ready=True)['phase'], 'native')
+        for state in ('blocked', 'draft', 'dirty', 'unknown', 'unstable'):
+            with self.subTest(non_draft_state=state):
+                detail = {**self.api.pr, 'draft': False, 'mergeable_state': state}
+                with self.assertRaises(ValueError): r.validate_pr_state(detail, HEAD, require_ready=True)
 
     def test_missing_pr_or_queued_checks_wait_then_alert_without_grants(self):
         for missing in (True, False):
@@ -248,10 +293,26 @@ class ReadinessTests(unittest.TestCase):
         self.assertNotIn('private-key:', before)
         self.assertIn("github.ref == 'refs/heads/main'", complete)
         self.assertIn('environment: homebrew-tap-updater', complete)
+        self.assertIn("!(github.event_name == 'workflow_dispatch' && inputs.observe_only)", complete)
+        self.assertIn('default: true', before)
+        self.assertIn('name: readiness-plan', before)
         self.assertIn('repositories: homebrew-tap', complete)
         self.assertEqual(text.count('permission-contents: write'), 1)
         self.assertEqual(text.count('permission-pull-requests: write'), 1)
         self.assertNotIn('pull_request_target', text)
+
+    def test_readiness_callbacks_cannot_cancel_the_scheduled_publisher(self):
+        readiness = Path('.github/workflows/cloudcover-readiness.yml').read_text()
+        publisher = Path('.github/workflows/autobump.yml').read_text()
+        self.assertIn("branches: ['bump-cloudcover-*']", readiness)
+        self.assertIn('group: cloudcover-readiness\n', readiness)
+        self.assertIn('group: cloudcover-autobump\n', publisher)
+        self.assertNotIn('group: cloudcover-autobump\n', readiness)
+        for file in ('cloudcover-readiness.yml', 'cloudcover-upgrade.yml'):
+            text = Path('.github/workflows', file).read_text()
+            self.assertNotRegex(text, r'(?m)^\s+container:')
+            self.assertNotIn('ghcr.io/', text)
+            self.assertNotIn('--privileged', text)
 
     def test_native_artifacts_bind_trusted_run_jobs_digest_and_both_targets(self):
         p = self.plan()
@@ -323,11 +384,49 @@ class ReadinessTests(unittest.TestCase):
     def test_publish_rechecks_then_uses_only_expected_head_normal_squash(self):
         p = self.plan()
         env = {"GITHUB_ACTIONS": "true", "GITHUB_REF": "refs/heads/main", "GITHUB_REPOSITORY": r.TAP}
-        with patch.dict(os.environ, env), patch.object(r, "decide", return_value=p), patch.object(r, "native_receipts") as native:
+        with patch.dict(os.environ, env), patch.object(r, "decide", return_value=p) as decisions, patch.object(r, "native_receipts") as native:
             r.publish(self.api, self.api, p, 123)
         native.assert_called_once_with(self.api, p, 123)
+        self.assertEqual(decisions.call_args.kwargs, {'require_ready': True})
         writes = [(path, method, body) for path, method, body in self.api.calls if method == "PUT"]
         self.assertEqual(writes, [(f"repos/{r.TAP}/pulls/99/merge", "PUT", {"sha": HEAD, "merge_method": "squash"})])
+
+    def test_actual_decision_path_revalidates_after_controlled_ready_transition(self):
+        for state in ('clean', 'draft', 'blocked'):
+            with self.subTest(state=state):
+                self.api = Evidence(); self.api.pr['mergeable_state'] = state
+                p = self.plan()
+                env = {'GITHUB_ACTIONS': 'true', 'GITHUB_REF': 'refs/heads/main', 'GITHUB_REPOSITORY': r.TAP}
+                with patch.dict(os.environ, env), patch.object(r, 'native_receipts'):
+                    r.publish(self.api, self.api, p, 123)
+                after = [path for path, draft in self.api.reads if draft is False]
+                self.assertIn('rules/branches/main', after)
+                self.assertIn(f'commits/{HEAD}/check-runs', after)
+                self.assertIn('pulls/99', after)
+                self.assertEqual(len([m for _, m, _ in self.api.calls if m == 'PUT']), 1)
+
+    def test_post_ready_drift_or_blocked_protections_never_reaches_merge(self):
+        edits = [
+            lambda a: a.pr.update(mergeable_state='blocked'),
+            lambda a: a.pr.update(mergeable_state='unknown'),
+            lambda a: a.pr.update(mergeable=None),
+            lambda a: a.pr['head'].update(sha=SOURCE),
+            lambda a: a.rules[2]['parameters'].update(required_approving_review_count=1),
+            lambda a: a.rows[f'commits/{HEAD}/check-runs'][0]['app'].update(id=1),
+            lambda a: a.rows[f'commits/{HEAD}/check-runs'][0].update(conclusion='failure'),
+            lambda a: a.threads['nodes'].append({'isResolved': False}),
+            lambda a: a.routes['branches/main']['commit'].update(sha=HEAD),
+        ]
+        for i, edit in enumerate(edits):
+            with self.subTest(mutation=i):
+                self.api = Evidence(); self.api.ready_edit = edit
+                p = self.plan()
+                env = {'GITHUB_ACTIONS': 'true', 'GITHUB_REF': 'refs/heads/main', 'GITHUB_REPOSITORY': r.TAP}
+                with patch.dict(os.environ, env), patch.object(r, 'native_receipts'):
+                    with self.assertRaises(ValueError): r.publish(self.api, self.api, p, 123)
+                self.assertTrue(any(path == 'graphql' and body['query'].startswith('mutation')
+                                    for path, _, body in self.api.calls))
+                self.assertFalse(any(method == 'PUT' for _, method, _ in self.api.calls))
 
     def test_drift_missing_native_and_non_main_cannot_write(self):
         p = self.plan()

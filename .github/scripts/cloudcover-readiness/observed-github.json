@@ -1,0 +1,135 @@
+{
+  "kind": "public-read-only-selected-fields-not-a-release-admission",
+  "observed_at": "2026-12-06",
+  "sources": {
+    "pr28": "https://api.github.com/repos/cyruscook/homebrew-tap/pulls/28",
+    "pr32": "https://api.github.com/repos/cyruscook/homebrew-tap/pulls/32",
+    "checks": "https://api.github.com/repos/cyruscook/homebrew-tap/commits/d0bc5a369703d394ac4f412d9fbbd446bdb89666/check-runs?per_page=100",
+    "ruleset": "https://api.github.com/repos/cyruscook/homebrew-tap/rulesets/27734985",
+    "artifacts": "https://api.github.com/repos/cyruscook/homebrew-tap/actions/runs/47675868691/artifacts"
+  },
+  "pr28": {
+    "number": 28,
+    "head": {
+      "sha": "d0bc5a369703d394ac4f412d9fbbd446bdb89666"
+    },
+    "draft": true,
+    "mergeable": false,
+    "mergeable_state": "dirty"
+  },
+  "pr32": {
+    "number": 32,
+    "head": {
+      "sha": "87834acf4b363c451035c13fdb6535bddc8ff9d1"
+    },
+    "draft": true,
+    "mergeable": true,
+    "mergeable_state": "clean"
+  },
+  "checks": [
+    {
+      "id": 144569918825,
+      "name": "test-bot (macos-26)",
+      "head_sha": "d0bc5a369703d394ac4f412d9fbbd446bdb89666",
+      "app": {
+        "id": 15368
+      },
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 144569918474,
+      "name": "test-bot (ubuntu-latest, ghcr.io/homebrew/brew:main, --privileged)",
+      "head_sha": "d0bc5a369703d394ac4f412d9fbbd446bdb89666",
+      "app": {
+        "id": 15368
+      },
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 144569918093,
+      "name": "autobump-tests",
+      "head_sha": "d0bc5a369703d394ac4f412d9fbbd446bdb89666",
+      "app": {
+        "id": 15368
+      },
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ],
+  "rules": [
+    {
+      "type": "deletion"
+    },
+    {
+      "type": "non_fast_forward"
+    },
+    {
+      "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 0,
+        "dismiss_stale_reviews_on_push": false,
+        "required_reviewers": [],
+        "require_code_owner_review": false,
+        "require_last_push_approval": false,
+        "required_review_thread_resolution": false,
+        "require_extra_approval_for_unattributed_changes": true,
+        "allowed_merge_methods": [
+          "squash"
+        ]
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": false,
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {
+            "context": "test-bot (ubuntu-latest, ghcr.io/homebrew/brew:main, --privileged)",
+            "integration_id": 15368
+          },
+          {
+            "context": "test-bot (macos-26)",
+            "integration_id": 15368
+          },
+          {
+            "context": "autobump-tests",
+            "integration_id": 15368
+          }
+        ]
+      }
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 15998931962,
+      "name": "cloudcover-upgrade-x86_64-unknown-linux-gnu",
+      "digest": "sha256:90a560c169b35c19cac27765df9f2121590cc4c9df66dd2c5cdb6e941b178c71",
+      "size_in_bytes": 1416,
+      "expired": false,
+      "workflow_run": {
+        "id": 47675868691,
+        "repository_id": 1389459004,
+        "head_repository_id": 1389459004,
+        "head_branch": "fix/cloudcover-0.5.2-upgrade",
+        "head_sha": "c6cf289957fa2231ada71e0cdbcce908050b0cc0"
+      }
+    },
+    {
+      "id": 15998893261,
+      "name": "cloudcover-upgrade-aarch64-apple-darwin",
+      "digest": "sha256:b52bd8fb912e5107beb10be2fa2d3aef480b5dea29de12ab380a7bef0e5d659d",
+      "size_in_bytes": 1397,
+      "expired": false,
+      "workflow_run": {
+        "id": 47675868691,
+        "repository_id": 1389459004,
+        "head_repository_id": 1389459004,
+        "head_branch": "fix/cloudcover-0.5.2-upgrade",
+        "head_sha": "c6cf289957fa2231ada71e0cdbcce908050b0cc0"
+      }
+    }
+  ]
+}

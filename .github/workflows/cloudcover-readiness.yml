@@ -1,0 +1,142 @@
+name: CloudCover protected readiness
+
+on:
+  # PR completion gives prompt readiness; polling also catches missing/stalled CI.
+  workflow_run:
+    workflows: [brew test-bot]
+    types: [completed]
+    branches: ['bump-cloudcover-*']
+  schedule:
+    - cron: '25 * * * *'
+  workflow_dispatch:
+    inputs:
+      observe_only:
+        description: Validate without minting the App token, comments or PR mutations
+        type: boolean
+        required: true
+        default: true
+
+permissions: {}
+concurrency:
+  # A readiness callback must not replace a queued scheduled publisher.
+  group: cloudcover-readiness
+  cancel-in-progress: false
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  inspect:
+    if: github.repository == 'cyruscook/homebrew-tap' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      actions: read
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      native: ${{ steps.plan.outputs.native }}
+      alert: ${{ steps.plan.outputs.alert }}
+    steps:
+      # workflow_run loads trusted default-branch code. Never check out a PR.
+      - uses: Homebrew/actions/setup-homebrew@61b401267256bb9c047d6d1481b176d5772a0ba7
+        id: setup
+      - name: Evaluate exact candidate and current protection evidence
+        id: plan
+        working-directory: ${{ steps.setup.outputs.repository-path }}
+        env:
+          READ_TOKEN: ${{ github.token }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 .github/scripts/cloudcover-readiness/readiness.py plan --output "$RUNNER_TEMP/readiness.json"
+      - name: Save the read-only admission plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: readiness-plan
+          path: ${{ runner.temp }}/readiness.json
+          if-no-files-found: error
+
+  native:
+    name: trusted-native-${{ matrix.target }}
+    needs: inspect
+    if: needs.inspect.outputs.native == 'true'
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-26
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    # Fresh hosted VMs; no privileged job container or socket bind mount.
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+      pull-requests: read
+    steps:
+      - uses: Homebrew/actions/setup-homebrew@61b401267256bb9c047d6d1481b176d5772a0ba7
+        id: setup
+      - name: Set up the Linux test interpreter
+        if: runner.os == 'Linux'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          brew install python@3.14
+          echo "$(brew --prefix python@3.14)/libexec/bin" >> "$GITHUB_PATH"
+      - name: Test baseline install and candidate upgrade from trusted main
+        working-directory: ${{ steps.setup.outputs.repository-path }}
+        env:
+          PLAN: ${{ needs.inspect.outputs.plan }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python3 .github/scripts/cloudcover-readiness/readiness.py native \
+            --target '${{ matrix.target }}' \
+            --output "$RUNNER_TEMP/trusted-upgrade-${{ matrix.target }}.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: trusted-upgrade-${{ matrix.target }}
+          path: ${{ runner.temp }}/trusted-upgrade-${{ matrix.target }}.json
+          if-no-files-found: error
+
+  complete:
+    needs: [inspect, native]
+    if: >-
+      always() && github.repository == 'cyruscook/homebrew-tap' && github.ref == 'refs/heads/main' &&
+      !(github.event_name == 'workflow_dispatch' && inputs.observe_only) &&
+      needs.inspect.result == 'success' &&
+      (needs.inspect.outputs.native == 'true' || needs.inspect.outputs.alert == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Reuse the existing main-only environment and App; no permissions expansion.
+    environment: homebrew-tap-updater
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+      actions: read
+    steps:
+      - uses: Homebrew/actions/setup-homebrew@61b401267256bb9c047d6d1481b176d5772a0ba7
+        id: setup
+      - name: Mint the existing repository-scoped publisher identity
+        id: publisher
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        with:
+          client-id: ${{ vars.HOMEBREW_TAP_UPDATER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.HOMEBREW_TAP_UPDATER_APP_PRIVATE_KEY }}
+          owner: cyruscook
+          repositories: homebrew-tap
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Revalidate and request only a normal protected merge or bounded alert
+        working-directory: ${{ steps.setup.outputs.repository-path }}
+        env:
+          READ_TOKEN: ${{ github.token }}
+          PUBLISH_TOKEN: ${{ steps.publisher.outputs.token }}
+          PLAN: ${{ needs.inspect.outputs.plan }}
+          NATIVE_RESULT: ${{ needs.native.result }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python3 .github/scripts/cloudcover-readiness/readiness.py publish --native-result "$NATIVE_RESULT"

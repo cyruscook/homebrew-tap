@@ -20,7 +20,11 @@ jobs:
           PYTHONDONTWRITEBYTECODE: '1'
   native-upgrade:
     # This bounded check must not silently claim coverage of future bumps.
-    if: github.event_name == 'pull_request' && github.head_ref == 'fix/cloudcover-0.5.2-upgrade'
+    # Revalidate only the genuine 0.5.2 release on the readiness review branch.
+    # These PR receipts cannot authorize the trusted-main completion workflow.
+    if: >-
+      github.event_name == 'pull_request' &&
+      (github.head_ref == 'fix/cloudcover-0.5.2-upgrade' || github.head_ref == 'fix/cloudcover-release-readiness')
     strategy:
       fail-fast: false
       matrix:
@@ -30,12 +34,8 @@ jobs:
             target: aarch64-apple-darwin
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            container:
-              image: ghcr.io/homebrew/brew:main
-              options: --privileged
     runs-on: ${{ matrix.os }}
-    # Identical container/runner pattern to the existing tap test-bot job.
-    container: ${{ fromJSON(toJSON(matrix.container)) }}
+    # Same fresh hosted VM isolation as the future trusted evidence jobs.
     permissions:
       actions: read
       checks: read
@@ -44,7 +44,7 @@ jobs:
     steps:
       - uses: Homebrew/actions/setup-homebrew@61b401267256bb9c047d6d1481b176d5772a0ba7
         id: setup
-      - name: Install the test interpreter in the Linux container
+      - name: Set up the Linux test interpreter
         if: runner.os == 'Linux'
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'

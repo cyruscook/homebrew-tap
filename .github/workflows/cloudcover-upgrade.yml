@@ -44,6 +44,13 @@ jobs:
     steps:
       - uses: Homebrew/actions/setup-homebrew@61b401267256bb9c047d6d1481b176d5772a0ba7
         id: setup
+      - name: Install the test interpreter in the Linux container
+        if: runner.os == 'Linux'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          brew install python@3.14
+          echo "$(brew --prefix python@3.14)/libexec/bin" >> "$GITHUB_PATH"
       - name: Verify actual Homebrew upgrade and consumer path
         working-directory: ${{ steps.setup.outputs.repository-path }}
         env:

@@ -11,8 +11,8 @@ on:
       - .github/scripts/validate-cloudcover-publication.py
   workflow_dispatch:
   schedule:
-    # Every day at 19:55 UTC
-    - cron: 55 19 * * *
+    # Poll public release metadata hourly; no cross-repository event credential.
+    - cron: '55 * * * *'
 
 permissions: {}
 

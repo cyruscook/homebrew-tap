@@ -1,5 +1,6 @@
 """Controlled future-release evidence. No real App merge or future binary claim."""
 import base64
+from contextlib import chdir
 import copy
 import datetime as dt
 import importlib.util
@@ -35,15 +36,23 @@ def observation(target, version):
             "path_executable": "/opt/homebrew/bin/cloudcover" if target.endswith("darwin") else "/home/linuxbrew/.linuxbrew/bin/cloudcover"}
 
 
+def release_fixture(version, first_digest):
+    tag = f"cloudcover-cli-v{version}"
+    assets = []
+    for i, target in enumerate(r.u.TARGETS, first_digest):
+        name = f"cloudcover-cli-{target}.tar.gz"
+        assets.append({"name": name, "state": "uploaded", "size": 32,
+                       "digest": "sha256:" + str(i) * 64,
+                       "browser_download_url": f"https://github.com/cyruscook/cloudcover/releases/download/{tag}/{name}"})
+    return {"tag_name": tag, "draft": False, "prerelease": False,
+            "published_at": "2026-12-06T11:30:00Z", "assets": assets}
+
+
 class Evidence:
     def __init__(self):
-        baseline = Path("Formula/cloudcover.rb").read_bytes()
-        assets = [{"name": f"cloudcover-cli-{t}.tar.gz", "state": "uploaded", "size": 32,
-                   "digest": "sha256:" + str(i) * 64,
-                   "browser_download_url": f"https://github.com/cyruscook/cloudcover/releases/download/cloudcover-cli-v0.5.3/cloudcover-cli-{t}.tar.gz"}
-                  for i, t in enumerate(r.u.TARGETS, 1)]
-        self.release = {"tag_name": "cloudcover-cli-v0.5.3", "draft": False, "prerelease": False,
-                        "published_at": "2026-12-06T11:30:00Z", "assets": assets}
+        # PR CI checks out the candidate, not the simulated main branch.
+        baseline = r.u.candidate_formula(release_fixture("0.5.2", 5))
+        self.release = release_fixture("0.5.3", 1)
         candidate = r.bump.update(baseline.decode(), [[self.release]])[0].encode()
         contents = lambda b: {"type": "file", "content": base64.b64encode(b).decode()}
         def tree(data):
@@ -131,6 +140,17 @@ class ReadinessTests(unittest.TestCase):
 
     def plan(self):
         return r.decide(self.api, SOURCE, NOW)
+
+    def test_controlled_upgrade_is_independent_of_a_bumped_checkout(self):
+        with tempfile.TemporaryDirectory() as root, chdir(root):
+            formula = Path("Formula/cloudcover.rb")
+            formula.parent.mkdir()
+            formula.write_bytes(r.formula_at(self.api, HEAD))
+            self.api = Evidence()
+            self.assertEqual(self.plan()["phase"], "native")
+            # A genuinely current main must still short-circuit.
+            self.api.routes["branches/main"]["commit"]["sha"] = HEAD
+            self.assertEqual(r.decide(self.api, HEAD, NOW)["phase"], "idle")
 
     def test_exact_reviewed_candidate_only_reaches_native_phase(self):
         p = self.plan()

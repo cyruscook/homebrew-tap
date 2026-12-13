@@ -6,11 +6,11 @@ class QuantaCli < Formula
   homepage "https://github.com/cyruscook/quanta"
 
   if OS.mac?
-    url "https://github.com/cyruscook/quanta/releases/download/v6.12.10/quanta-6.12.10-cli-macos-arm64.tar.gz"
-    sha256 "53a230e1971da4e2d847ec42f24d25b7b32e65ce9310fdd12dbdc7f7950398ab"
+    url "https://github.com/cyruscook/quanta/releases/download/v6.12.11/quanta-6.12.11-cli-macos-arm64.tar.gz"
+    sha256 "0000226d5a66ec29c9f2f11ab16882231cd2add49973ae327f5c9782a06c8cfa"
   else
-    url "https://github.com/cyruscook/quanta/releases/download/v6.12.10/quanta-6.12.10-cli-linux-x86_64.tar.gz"
-    sha256 "42aa1104e3457daa8bbdbe9336e2a793c6b002eb7e55702a2a5ac5c65c0288fc"
+    url "https://github.com/cyruscook/quanta/releases/download/v6.12.11/quanta-6.12.11-cli-linux-x86_64.tar.gz"
+    sha256 "46adaede1f90b80bbf69c3f9937d5cae0ae9fcf2e67006c73f2fcf5fe77f0df5"
   end
 
   on_macos do

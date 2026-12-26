@@ -41,7 +41,7 @@ jobs:
       alert: ${{ steps.plan.outputs.alert }}
     steps:
       # workflow_run loads trusted default-branch code. Never check out a PR.
-      - uses: Homebrew/actions/setup-homebrew@61b401267256bb9c047d6d1481b176d5772a0ba7
+      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f
         id: setup
       - name: Evaluate exact candidate and current protection evidence
         id: plan
@@ -78,7 +78,7 @@ jobs:
       checks: read
       pull-requests: read
     steps:
-      - uses: Homebrew/actions/setup-homebrew@61b401267256bb9c047d6d1481b176d5772a0ba7
+      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f
         id: setup
       - name: Set up the Linux test interpreter
         if: runner.os == 'Linux'
@@ -119,11 +119,11 @@ jobs:
       checks: read
       actions: read
     steps:
-      - uses: Homebrew/actions/setup-homebrew@61b401267256bb9c047d6d1481b176d5772a0ba7
+      - uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f
         id: setup
       - name: Mint the existing repository-scoped publisher identity
         id: publisher
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
         with:
           client-id: ${{ vars.HOMEBREW_TAP_UPDATER_APP_CLIENT_ID }}
           private-key: ${{ secrets.HOMEBREW_TAP_UPDATER_APP_PRIVATE_KEY }}
